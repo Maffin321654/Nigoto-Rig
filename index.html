@@ -128,7 +128,7 @@ let m={},view=0,cam=0,nextBlink=2.7,extraBlink=-10,cycle=0,shown=-1
 const smooth=v=>(v=cl(v,0,1),v*v*(3-2*v))
 function trigger(id){
  eventId=id;since=t
- if(id==='bow'){fxAt=t+1.68;fxType='bow'}
+ if(id==='bow'){fxAt=t+1.8;fxType='bow'}
  else if(id==='rub'||id==='kiss'){fxAt=t+(id==='kiss'?1.02:.52);fxType=id}
  else if(id==='ask'||id==='sneeze'){fxAt=t+(id==='ask'?.65:1.15);fxType=id}
  else fxAt=-10
@@ -189,7 +189,14 @@ function choreography(dt){
  const sleepy=on('nap',0,.87,3.19,3.54)
  const sleepyLids=on('nap',.13,1.01,3.16,3.42)-.16*on('nap',.49,.62,.65,.88)+.83*on('nap',3.53,3.64,3.69,3.87)
  const kiss=on('kiss',0,.57,.92,1.28),send=on('kiss',.92,1.23,1.96,2.52)
- const bow=on('bow',0,.77,1.39,2.29),thanks=on('bow',1.42,1.93,2.27,2.78)
+ const bow=on('bow',.09,.82,1.31,2.17),thanks=on('bow',1.23,1.96,2.28,2.76)
+ // A single eyelid motion spans both the bow and the smile.
+ const bowLid=on('bow',.08,.28,2.23,2.43)
+ const greeting=on('bow',0,.32,2.55,2.8)
+ if(greeting>0){
+  nextBlink=Math.max(nextBlink,t+.64)
+  extraBlink=-10
+ }
  const bob=on('nap',1.28,1.7,1.85,2.3)+.58*on('nap',2.44,2.72,2.85,3.12)
  const flick=on('ask',.47,.65,.74,1.09)+.78*on('ask',1.15,1.25,1.33,1.61)
  const active=cues.find(v=>v[0]===eventId&&u<v[3])
@@ -198,11 +205,11 @@ function choreography(dt){
  let petX=pet?pet.x:0
  hug=spring('pet',pet?1:0,14,.93,dt)
  const happy=cl(rub+.95*hug+thanks,0,1)
- m={sleepy,happy,ask,nap,wake,kiss,send,bow,achoo,shake:rub*sin(4.7*u)*.42+petX*.45+ask*.33-.24*sniff,
+ m={sleepy,happy,ask,nap,wake,kiss,send,bow,greeting,achoo,shake:rub*sin(4.7*u)*.42+petX*.45+ask*.33-.24*sniff,
  nod:.24*rub-.32*ask-.63*sniff+1.12*achoo+.68*nap+.28*bob-.73*wake+.32*kiss-.39*send+bow+.26*hug,
  tilt:rub*10*sin(4.7*u-.4)+petX*13+ask*(13-5*flick)-sniff*5+achoo*4-nap*12+kiss*6-send*8,
- lid:Math.max(achoo,sleepyLids,bow*.99,kiss*.42),mouth:Math.max(sniff*.42,achoo*.85,wake*.46,0,ask*.16),
- rise:12*ask+15*sniff-21*achoo-16*nap-10*bob+20*wake-8*kiss+14*send-32*bow,
+ lid:Math.max(achoo,sleepyLids,bowLid,kiss*.42),mouth:Math.max(sniff*.42,achoo*.85,wake*.46,0,ask*.16),
+ rise:12*ask+15*sniff-21*achoo-16*nap-10*bob+20*wake-8*kiss+14*send-43*bow,
  ears:(6.5+1.4*sin(4.6*u))*nap-6*wake+8*achoo+4*bow+6*happy-5*ask+2.7*send*sin(12*u),
  flick,arms:2.9*ask+5.3*send+3.4*wake-2.3*bow+2.7*happy,
  energy:1+.48*happy+.35*send+.27*ask-.86*nap-.42*bow,
@@ -386,8 +393,8 @@ let aim=[0,0], yaw=0,pitch=0,gx=0,gy=0
 let tracking=false,manualEyes=false
 function pose(dt,a){
  const live=demo<0&&!pet&&tracking&&$('follow').checked, only=$('eyesOnly').checked
- const idle=a&&!live&&!drag&&!only&&!manualEyes?1:0
- const sx=live?aim[0]:0, sy=live?aim[1]:0
+ const idle=a&&!live&&!drag&&!only&&!manualEyes?1-m.greeting:0
+ const sx=live?aim[0]*(1-m.greeting):0, sy=live?aim[1]*(1-m.greeting):0
  const u=(live?.85*sx:num('yaw')/25)+shake,v=(live?.78*sy:num('pitch')/18)+nod+.29*weights[2]-.21*weights[3]+.24*weights[5]
  yaw=cl(spring('yaw',only?0:u+m.shake+idle*.09*sin(t*.95),10,.94,dt),-1,1)
  pitch=cl(spring('pitch',only?0:v+m.nod+idle*.07*sin(t*1.7),11,.94,dt),-1,1)
@@ -728,7 +735,7 @@ function hair(im,x,y,dt,lean,lag,idle,amount,blinkAmount){
  g.drawImage(f,0,0,W,512,0,0,W,512);g.drawImage(layer,0,512)
  headMatrix=matrix
  gaze(g,-1);gaze(g,1);twinkle(g,-1);twinkle(g,1);heart(g,-1);heart(g,1)
- const lid=Math.max(m.lid,blinkAmount,weights[1],.27*weights[4],.22*weights[2])
+ const lid=Math.max(m.lid,blinkAmount,weights[1]*(1-m.greeting),.27*weights[4],.22*weights[2])
  const l=Math.max(lid,weights[7],action==='left'?flutter:0),r=Math.max(lid,action==='right'?flutter:0)
  if(l+r>.001){
  const copy=hairBase.copy??=document.createElement('canvas')
@@ -749,7 +756,7 @@ cam+=(view-cam)*(1-Math.exp(-dt*8))
  const near=cl(cam,0,1),far=cl(cam-1,0,1),height=1110+710*near+1580*far
  sc=Math.min(w/(1100+550*near+400*far),h/height);ox=w/2-1000*sc;oy=(h-height*sc)/2+(44-29*far)*sc
 c.setTransform(sc*r,0,0,sc*r,ox*r,oy*r)
-let a=+$('auto').checked,breath=sin(t*1.96)*a*(!$('eyesOnly').checked),lean=spring('head',cl(num('tilt')+(!$('eyesOnly').checked)*(roll-7*weights[2]+9*weights[7]+yaw*2.4+a*(1.25*sin(t*1.32)+.6*sin(t*2.27))),-19,19),14,.82,dt),lag=spring('lag',lean,7,.59,dt)-lean
+let a=+$('auto').checked,breath=sin(t*1.96)*a*(!$('eyesOnly').checked),lean=spring('head',cl(num('tilt')+(!$('eyesOnly').checked)*(roll-7*weights[2]+9*weights[7]+yaw*2.4+a*(1-m.greeting)*(1.25*sin(t*1.32)+.6*sin(t*2.27))),-19,19),14,.82,dt),lag=spring('lag',lean,7,.59,dt)-lean
 pose(dt,a)
 let swing=spring('turnLag',yaw,8,.65,dt)-yaw
 let hairPower=$('phys').checked?num('hairAmp')/65:0
@@ -768,7 +775,7 @@ c.restore();continue}
 let head=/Head|Ear|Hair/.test(n)
 if(!/Foot|Hem/.test(n)){turn(1000,1210,sway);c.translate(0,-down)}
 if(head){
-turn(1000,692,lean);c.translate(0,m.bow*14+5*m.achoo)
+turn(1000,692,lean);c.translate(0,m.bow*17+5*m.achoo)
 c.translate(4*yaw,23+pitch*6)
 if(n.startsWith('Ear'))c.translate(-yaw*4-s*6,-pitch*4+s*yaw*2+5)
 if(n=='Hair_Back')c.translate(-yaw*12,-pitch*6)
